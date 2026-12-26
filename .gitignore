@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Build & local outputs
+build/
+out/
+dist/
+
+# Firmware, dumps, keys & binary artifacts (NEVER commit)
+*.bi
+*.bin
+*.img
+*.raw
+*.zplugin
+*.z63diff
+*.z50diff
+*.key
+*.pem
+*.elf
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+*.log
+*.ppm
+*.dump
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

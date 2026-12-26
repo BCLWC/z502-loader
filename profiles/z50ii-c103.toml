@@ -1,0 +1,55 @@
+# Nikon Z50II C1.03. Addresses are virtual addresses, not file offsets.
+model = "Z50II"
+firmware = 0x00010003
+member = "eg2295_0103d0.bi"
+member_sha256 = "824b1cfbaca58e29351bf997eb385bc04eb84da8006074968dff5764dd7ef7a8"
+body_bytes = 80017781
+has_crc16_trailer = false
+base = 0x40160000
+arena = 0x401a0000
+loader = 0x401fd000
+control = 0x401ff000
+dispatch = 0x40d6338c
+original_word = 0xa9bc63f9
+dispatch_sha256 = "90f0a19094d99d64fd16a94f4a89813b33637eea1a3d08c22a65f1f7368de5ec"
+
+loader_abi = 3
+payload_abi = 1
+boot_drives = ["A"]
+ddr_min = 0xa00000000
+ddr_max = 0xa40000000
+
+[native]
+CTX_MAP = 0x40172b88
+CTX_UNMAP = 0x40172380
+CTX_PROTECT = 0x401731c0
+CTX_ATTRIBUTES = 0x40173104
+DELAY = 0x40187b18
+TASK_CREATE = 0x4018507c
+TASK_RESUME = 0x401855f8
+ALLOCATE = 0x40d31130
+FREE = 0x40d31170
+OPEN = 0x402e2c60
+READ = 0x402e2d60
+CLOSE = 0x402e2cc0
+SEEK = 0x402e2ea8
+MAP = 0x4016eb68
+UNMAP = 0x4016eba0
+ATTRIBUTES = 0x4016f0f4
+INVALIDATE_ALL = 0x4016f1d0
+CREATE_2ND = 0x1
+INIT_2ND = 0x6
+SHUTDOWN = 0x8
+WARM_RESUME_CANCEL = 0x10
+ALL_APP_READY = 0x12
+APP_READY_SYNC = 0x13
+APP_READY = 0x14
+CARD_MOUNT = 0x19
+DRIVE_INDEX = 0x408ca870
+DRIVE_STATUS = 0x408ca810
+MMU_CONTEXT = 0xa04d18e00
+POWER_STATE = 0xa0357a000
+UI_SETUP_PAGE_ENTRY = 0xa02906ff8
+UI_SETUP_PAGE_ID = 663
+UI_SETUP_PAGE_VA = 0xa028cb858
+UI_FONT_ROOTS = 0xa03036e98
