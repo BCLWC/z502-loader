@@ -43,8 +43,9 @@ python3 loader.py inject --profile profiles/z50ii-c103.toml --eg /path/to/eg2295
 python3 loader.py inject --profile profiles/z50ii-c103.toml --eg /path/to/eg2295_0103d0.bi --zplugin /tmp/z502-run/z502-c103-loader.zplugin --output /tmp/z502-run/eg_from_zplugin.bi
 python3 loader.py inspect /tmp/z502-run/z502-c103-loader.zplugin
 
-# 5. 在 z50ii-qemu 中执行空卡回归验证
-python3 tools/qemu_boot_z50ii.py --qemu /path/to/qemu-system-aarch64 --fw-dir /path/to/z50ii-fw --eg /tmp/z502-run/eg_from_zplugin.bi --dwell 18 --check-keys
+# 5. 在 z50ii-qemu 中执行空卡或虚拟 FAT32 SD 卡端到端验证
+python3 tools/qemu_boot_z50ii.py --qemu /path/to/qemu-system-aarch64 --fw-dir /path/to/z50ii-fw --eg /tmp/z502-run/eg_from_zplugin.bi --dwell 4 --check-keys
+python3 tools/qemu_boot_z50ii.py --qemu /path/to/qemu-system-aarch64 --fw-dir /path/to/z50ii-fw --eg /tmp/z502-run/eg_from_zplugin.bi --sd /path/to/card_valid.raw --dwell 8 --check-keys
 
 # 6. 公开仓库合规检查
 python3 tools/check_public_export.py
@@ -57,10 +58,12 @@ python3 tools/check_public_export.py
 | 宿主机单元测试 (`tests/`) | **已通过** | 17/17 PASS（覆盖 MMU 多根回滚、FNB3/FPI1 解析、单卡槽生命周期、profile 篡改拦截、SAPLUGIN v6/v7 校验） |
 | 离线双路径 `.zplugin` 往返 | **已通过** | `eg_from_raw.bi` 与 `eg_from_zplugin.bi` SHA-256 完全一致，仅修改 `[0x401fd000..0x401ff000)` 与 `0x40d6338c` |
 | `z50ii-qemu` 电源/UI 锚点实测 | **已通过** | 开机后 `0x0a0357a000` 为 `1/0/0`；UI `setup_entry` 为 `hi16=663` / `+0x50=0x0a028cb858`；字体根有效 |
-| `z50ii-qemu` 空卡启动与控制页 | **已通过** | `dispatch` 钩子触发并重映射控制页 `0x401ff000` 到 DDR：`abi=3`、`flags=0x7c`、`alias=0x70000000`、`events=0x100000` (`APP_READY`)、`phase=0`、`gate=0`、`result=0`、`progress=0`（早期 `APP_READY` 发生在 `powered()` 转 `1` 之前，`powered()` 保护按预期未提前启动 worker），`menu` 按键响应正常 |
-| `z50ii-qemu` 虚拟 SD 卡与 `BOOT.BIN` 加载 | **未验证** | `z50ii-qemu` 暂未实现 SD 卡块设备后端，`CARD_MOUNT (0x19)` 尚未在模拟器内触发 |
+| `z50ii-qemu` 空卡启动与控制页 | **已通过** | `dispatch` 钩子触发并重映射控制页 `0x401ff000` 到 DDR：`abi=3`、`flags=0x7c`、`alias=0x70000000`、`events=0x100000` (`APP_READY`)、`mount=0`、`phase=0 (IDLE)`、`gate=0`、`result=0`、`progress=0`，`menu` 按键响应 `[true, true]` |
+| `z50ii-qemu` 虚拟 SD 卡有效 FNB3 `BOOT.BIN` 加载执行 | **已通过** | 搭配 [`BCLWC/z50ii-qemu`](https://github.com/BCLWC/z50ii-qemu) `patches/0080`（`-drive if=sd,card_valid.raw,format=raw`），实测 `events=0x2100000`（`APP_READY \| CARD_MOUNT`）、`mount=1`、`drive='A'`、`phase=4 (READY)`、`progress=4`、`result=0 (OK)`；最小 AArch64 FNB3 载荷（236 B）实际执行并向 `0x401ff080` 回写完整 `boot_context` 证明（`0x5a353042`, `abi=1`, `loader_abi=3`, `boot_drive='A'`, `flags=0x7c`, `image_bytes=236`, `target="P_824B1C"`, `0x12345678`），返回后 `menu` 按键响应 `[true, true]` |
+| `z50ii-qemu` 虚拟 SD 卡损坏 CRC 拒载 | **已通过** | 翻转 `A:\FENESTRA\BOOT.BIN` 末字节后实测：`events=0x2100000`、`mount=1`、`phase=2 (SKIPPED)`、`stage=1 (LOADER_READ)`、`result=10 (INTEGRITY)`、`progress=3`、`payload_proof` 全 `0`（载荷未跳转执行），`menu` 按键响应 `[true, true]` |
+| `z50ii-qemu` 虚拟空 FAT32 卡安全回退 | **已通过** | 挂载不含 `BOOT.BIN` 的 FAT32 虚拟卡实测：`events=0x2100000`、`mount=1`、`phase=1 (ABSENT)`、`progress=1`、`result=0 (OK)`、`payload_proof` 全 `0`，`menu` 按键响应 `[true, true]` |
 | `z50ii-qemu` `power=off` 关机转换 | **未验证** | `z50ii-qemu` 的 `nikon-z63-mcukeys.h` 电源开关引脚尚未映射到 Z50II `ex2295` MCU |
-| Z50II 真机刷写与实机启动 | **未验证** | **切勿**在未完成虚拟 SD 卡端到端验证及完整备份前直接刷入真机 |
+| Z50II 真机刷写与实机启动 | **未验证** | 仅在 QEMU 模拟器中完成虚拟 SD 卡端到端验证；**尚未**在 Z50II 真机上刷写验证，请做好完整备份并谨慎评估风险 |
 
 ## 目录结构
 

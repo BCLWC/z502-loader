@@ -82,6 +82,10 @@ def run_qemu(args: argparse.Namespace) -> dict:
             '-serial', f'file:{serial_log}',
             '-qmp', f'unix:{sock},server,nowait',
         ]
+        if args.sd:
+            sd_copy = tmp / 'sd_card.raw'
+            shutil.copyfile(args.sd.resolve(), sd_copy)
+            cmd += ['-drive', f'if=sd,file={sd_copy},format=raw']
         samples = []
         with open(stderr_log, 'wb') as ef:
             proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=ef)
@@ -127,6 +131,16 @@ def run_qemu(args: argparse.Namespace) -> dict:
                         if len(words) != 17:
                             return None
                         return decode(struct.pack('<17I', *words))
+
+                    def read_payload_proof() -> list[str] | None:
+                        out = qmp('human-monitor-command', {
+                            'cpu-index': 0,
+                            'command-line': 'x /10wx 0x401ff080',
+                        })
+                        words = parse_hmp_words(out, 10)
+                        if len(words) != 10:
+                            return None
+                        return [f'{w:#010x}' for w in words]
 
                     def key_reports() -> list[str]:
                         if not stderr_log.exists():
@@ -198,6 +212,11 @@ def run_qemu(args: argparse.Namespace) -> dict:
                         key_ok = press_key('menu')
                         print(f'key_menu: down={key_ok[0]} up={key_ok[1]}', flush=True)
 
+                    proof = read_payload_proof()
+                    if proof:
+                        print('payload_proof @ 0x401ff080:', json.dumps(proof), flush=True)
+                    stderr_tail = stderr_log.read_text(errors='ignore').splitlines()[-25:] if stderr_log.exists() else []
+
                     qmp('qom-set', {'path': '/machine', 'property': 'mcu-keys', 'value': 'power=off'})
                     shutdown_status = None
                     post_off_ctrl = None
@@ -220,10 +239,12 @@ def run_qemu(args: argparse.Namespace) -> dict:
                     return {
                         'booted_s': round(t_boot - t0, 2),
                         'samples': samples,
+                        'payload_proof': proof,
                         'key_menu': key_ok,
                         'early_off_ctrl': early_off_ctrl,
                         'post_off_ctrl': post_off_ctrl,
                         'shutdown_status': shutdown_status,
+                        'stderr_tail': stderr_tail,
                     }
             finally:
                 if proc.poll() is None:
@@ -237,6 +258,7 @@ def main() -> int:
     parser.add_argument('--qemu', type=Path, help='path to qemu-system-aarch64')
     parser.add_argument('--fw-dir', type=Path, help='directory with LOADER, snor_user.bin, nand.img, ex2295_010300.bi')
     parser.add_argument('--eg', type=Path, help='patched eg2295_0103d0.bi')
+    parser.add_argument('--sd', type=Path, help='virtual SD card .raw image (-drive if=sd,...)')
     parser.add_argument('--dwell', type=int, default=18, help='seconds to sample control page after boot')
     parser.add_argument('--boot-timeout', type=int, default=90, help='boot timeout in seconds')
     parser.add_argument('--check-keys', action='store_true', help='press menu key after dwell')
@@ -255,7 +277,7 @@ def main() -> int:
     print(json.dumps({
         'booted_s': report['booted_s'],
         'final': report['samples'][-1] if report['samples'] else None,
-        'post_off_ctrl': report['post_off_ctrl'],
+        'payload_proof': report['payload_proof'],
         'key_menu': report['key_menu'],
         'shutdown_status': report['shutdown_status'],
     }, indent=2))
