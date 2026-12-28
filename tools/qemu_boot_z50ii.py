@@ -25,8 +25,9 @@ RESULTS = (
 
 
 def decode(data: bytes) -> dict:
-    w = struct.unpack_from('<17I', data)
-    return {
+    n = min(len(data) // 4, 18)
+    w = struct.unpack_from(f'<{n}I', data)
+    out = {
         'phase': w[0],
         'gate': w[1],
         'drive': chr(w[4] & 255) if (w[4] >> 8) == 0x465844 else None,
@@ -44,6 +45,9 @@ def decode(data: bytes) -> dict:
         'open_trace': w[15],
         'seen_shutdown': w[16],
     }
+    if n >= 18:
+        out['power_diag'] = hex(w[17])
+    return out
 
 
 def parse_hmp_words(text: str, count: int) -> list[int]:
@@ -125,12 +129,12 @@ def run_qemu(args: argparse.Namespace) -> dict:
                     def read_ctrl() -> dict | None:
                         out = qmp('human-monitor-command', {
                             'cpu-index': 0,
-                            'command-line': 'x /17wx 0x401ff000',
+                            'command-line': 'x /18wx 0x401ff000',
                         })
-                        words = parse_hmp_words(out, 17)
-                        if len(words) != 17:
+                        words = parse_hmp_words(out, 18)
+                        if len(words) != 18:
                             return None
-                        return decode(struct.pack('<17I', *words))
+                        return decode(struct.pack('<18I', *words))
 
                     def read_payload_proof() -> list[str] | None:
                         out = qmp('human-monitor-command', {
@@ -267,7 +271,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.control:
-        print(json.dumps(decode(args.control.read_bytes()[:68]), indent=2))
+        print(json.dumps(decode(args.control.read_bytes()[:72]), indent=2))
         return 0
     if not (args.qemu and args.fw_dir and args.eg):
         parser.error('supply --control or --qemu --fw-dir --eg')

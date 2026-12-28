@@ -16,6 +16,7 @@
 /* CardMountComplete or confirmed native drive status on the worker. */
 #define FX_BOOT_MOUNT_LATCH_ADDRESS  (FX_BOOT_CONTROL_ADDRESS + 48u)
 #define FX_BOOT_OPEN_TRACE_ADDRESS   (FX_BOOT_CONTROL_ADDRESS + 60u)
+#define FX_BOOT_POWER_DIAG_ADDRESS   (FX_BOOT_CONTROL_ADDRESS + 68u)
 enum { FX_BOOT_MOUNT_PENDING = 0u, FX_BOOT_MOUNT_READY = 1u, FX_BOOT_MOUNT_FAILED = 2u };
 #define FX_BOOT_LOADER_ABI           3u
 #define FX_BOOT_DRIVE_MAGIC          UINT32_C(0x46584400)
@@ -51,6 +52,22 @@ void *fx_card_boot_allocate(void *,uint32_t);
 void fx_card_boot_release(void *,void *);
 int32_t fx_card_boot_open(void *,const char *,uint32_t);
 uint32_t fx_card_boot_read_native(void *,int32_t,void *,uint32_t,uint32_t *);
+#if defined(FX_BOOT_DIAG) || defined(FX_BOOT_ASYNC)
+#include "platform/z50ii_c103/boot_read.h"
+/* Caller guarantees [p, p + ((bytes + 63u) & ~63u)) is valid and 64 B aligned. */
+void fx_card_boot_sync_rx(uint8_t *p,uint32_t bytes);
+
+/* After a short read, bounce only the prefix up to the next aligned block. */
+static inline uint32_t fx_card_boot_read_chunk(Z50IINativeCardRead read, int32_t fd,
+        uint8_t *dst, uint32_t bytes, uint32_t *done) {
+    uint32_t gap=(uint32_t)(-(uintptr_t)dst & 511u);
+    if (gap) return fx_card_boot_read_native(0,fd,dst,bytes<gap ? bytes : gap,done);
+    fx_card_boot_sync_rx(dst,bytes);
+    uint32_t rc=read(fd,dst,bytes,done);
+    fx_card_boot_sync_rx(dst,bytes);
+    return rc;
+}
+#endif
 uint32_t fx_card_boot_close(void *,int32_t);
 
 /* Returns nonzero iff FX_BOOT_CONTROL_ADDRESS is currently mapped to DDR
