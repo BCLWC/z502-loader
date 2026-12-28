@@ -1,5 +1,11 @@
 # z502-loader
 
+> [!WARNING]
+> **重要风险提示与免责声明 / Important Risk Notice & Disclaimer**
+> - 本工具生成的 `.zplugin` 会修改相机 NOR 闪存中的约 8 KiB 引导代码，**仅支持 Nikon Z50II 固件 C 1.03**（精确匹配原厂镜像 SHA-256），严禁用于其他机型或其他固件版本！
+> - 刷写 NOR 闪存存在设备异常、无法开机（变砖）或丧失官方保修的潜在风险。刷写前请保证电量充足（建议 >50%）、切勿断电或拔卡，并自行完整备份重要数据。
+> - 本项目为独立非官方开源项目，与尼康公司（Nikon Corporation）无关，按**「现状」（AS IS）**提供，不附带任何明示或暗示担保；**刷写与使用产生的全部风险与责任均由使用者自行承担**。
+
 Nikon **Z50II (C 1.03)** 的一次性 NOR SD 卡引导器（Loader ABI `3`，Payload ABI `1`），基于 [M6GA-Loader](https://github.com/Make-Z63-Great-Again/M6GA-Loader) v0.1.4 与 [Fenestra](https://github.com/WonderLantern/Fenestra) (`00c83d8`) 适配。
 
 将约 `8 KiB` 的 Loader 注入 `eg2295_0103d0.bi` 的空闲零洞 (`0x401fd000..0x401ff000`) 并仅在 `dispatch` (`0x40d6338c`) 处放置一条跳转指令后，相机启动时可动态从单 SD 卡槽加载 `A:\FENESTRA\BOOT.BIN`（支持 FNB3 + FPI1 PIE DDR payload，最大 16 MiB）。本仓库**不包含**任何尼康原厂固件、密钥、转储或构建产物。
@@ -63,7 +69,7 @@ python3 tools/check_public_export.py
 | `z50ii-qemu` 虚拟 SD 卡损坏 CRC 拒载 | **已通过** | 翻转 `A:\FENESTRA\BOOT.BIN` 末字节后实测：`events=0x2100000`、`mount=1`、`phase=2 (SKIPPED)`、`stage=1 (LOADER_READ)`、`result=10 (INTEGRITY)`、`progress=3`、`payload_proof` 全 `0`（载荷未跳转执行），`menu` 按键响应 `[true, true]` |
 | `z50ii-qemu` 虚拟空 FAT32 卡安全回退 | **已通过** | 挂载不含 `BOOT.BIN` 的 FAT32 虚拟卡实测：`events=0x2100000`、`mount=1`、`phase=1 (ABSENT)`、`progress=1`、`result=0 (OK)`、`payload_proof` 全 `0`，`menu` 按键响应 `[true, true]` |
 | `z50ii-qemu` `power=off` 关机转换 | **未验证** | `z50ii-qemu` 的 `nikon-z63-mcukeys.h` 电源开关引脚尚未映射到 Z50II `ex2295` MCU |
-| Z50II 真机刷写与实机启动 | **未验证** | 仅在 QEMU 模拟器中完成虚拟 SD 卡端到端验证；**尚未**在 Z50II 真机上刷写验证，请做好完整备份并谨慎评估风险 |
+| Z50II 真机刷写与实机启动 | **已实机验证** | 已在物理 Nikon Z50II (C 1.03) 上通过 SAPLUGIN 刷入 `z502-c103-loader.zplugin` 并从 FAT32 / exFAT SD 卡正常引导 `FENESTRA/BOOT.BIN`；无卡或移除 `FENESTRA/` 时按原厂启动。刷写 NOR 仍具风险，请谨慎评估并做好备份 |
 
 ## 目录结构
 
@@ -77,7 +83,8 @@ python3 tools/check_public_export.py
 | `tests/` | 宿主机单元测试与 C 语言夹具 |
 | `tools/` | `qemu_boot_z50ii.py` 回归脚本与 `check_public_export.py` 合规检查 |
 
-## 许可与致谢
+## 许可、致谢与免责声明 / License, Acknowledgments & Disclaimer
 
-本项目沿用 [CC BY-NC-SA 4.0](LICENSE) 许可，详见 [NOTICE.md](NOTICE.md)。
-感谢 [Make-Z63-Great-Again/M6GA-Loader](https://github.com/Make-Z63-Great-Again/M6GA-Loader) 与 [WonderLantern/Fenestra](https://github.com/WonderLantern/Fenestra) 的前期工作。
+- **许可证**：本项目沿用 [CC BY-NC-SA 4.0](LICENSE) 许可，详见 [NOTICE.md](NOTICE.md)。严禁用于商业售卖或有偿代刷服务。
+- **致谢**：感谢 [Make-Z63-Great-Again/M6GA-Loader](https://github.com/Make-Z63-Great-Again/M6GA-Loader)（v0.1.4 原型）、[WonderLantern/Fenestra](https://github.com/WonderLantern/Fenestra)（FNB3/FPI1 交接契约）以及 AnyZCam / Nikon Hacker 社区（SAPLUGIN 规范）。
+- **合规边界与免责声明**：本仓库不包含任何 Nikon 原厂固件、密钥或解密工具；与尼康公司（Nikon Corporation）无任何隶属或背书关系。本软件按「现状」（"AS IS"）提供，不附带任何明示或暗示担保；任何刷写、修改或使用行为产生的全部风险（包括但不限于死机、数据丢失、丧失保修或硬件损坏）均由使用者自行承担。
